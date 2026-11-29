@@ -1,6 +1,6 @@
 # deb-up
 
-Turns a fresh Debian Testing netinst into Debian Sid + minimal XFCE for an NVIDIA RTX 5090. Design: [spec.md](spec.md).
+Turns a fresh Debian Testing netinst into Debian Sid + minimal XFCE for an NVIDIA RTX 5090.
 
 ## Requirements
 
