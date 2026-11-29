@@ -47,7 +47,7 @@ reboot                                      # boots into LightDM + XFCE
 | `--with-32bit` | Also install NVIDIA's 32-bit libraries (Steam/Wine) |
 | `--stage 1\|2` | Run a specific stage instead of letting the script decide |
 | `--reset-state` | Forget all completed phases and start over |
-| `--dry-run` | Show which phases would run or be skipped, then exit without changing anything |
+| `--dry-run` | Print every command and file write the run would make, without changing anything (no root needed) |
 
 Set `GITHUB_TOKEN` if you hit GitHub API rate limits (used for the LACT and nvm lookups).
 
@@ -78,11 +78,26 @@ For Nextcloud you can also use Thunar (`davs://cloud.example.com/remote.php/dav/
 - **No `--install-libglvnd`:** Stage 1 installs Debian's libglvnd (through `libglvnd-dev`), and the NVIDIA installer uses it. Passing the flag would overwrite files that dpkg owns.
 - **No `inkscape`:** it's a large install and is only needed to re-render WhiteSur's assets, which the theme already ships pre-rendered. `libxml2-utils` is added instead because the installer uses it.
 - **WhiteSur GTK 4:** the libadwaita part (`-l`) runs as your user, because upstream refuses to run it with sudo. This also puts a copy of the theme in `~/.themes`.
-- **`--dry-run` only shows the plan.** It doesn't simulate the individual commands.
+
+## Code layout
+
+The code follows the functional style of *Functional Programming in Scala* ("the Red Book"): a pure core, with effects described by phases and carried out at the edge.
+
+```
+postinstall-sid-xfce.sh   entry point: parse args into a read-only config, pick a stage, run its phases
+lib/pure.sh               pure functions: parsers, decisions, file transforms (stdin/args in, stdout out)
+lib/core.sh               effect interpreter: x, put_file, as_user, apt_*, fail; checkpoints
+lib/net.sh                network reads (NVIDIA, GitHub) that feed the pure parsers
+lib/phases/*.sh           one module per area: system, nvidia, desktop, user, theme
+lib/verify.sh             post-install checks as named predicates
+files/                    static config files the phases install
+```
+
+Phases never run a side effect directly. They call `x <cmd>`, `put_file <dest>`, `as_user` or `fail`, and `lib/core.sh` either runs those or, under `--dry-run`, prints them. So the dry run walks through exactly the same code as a real run. Reads (`grep`, `getent`, version lookups) still run in dry-run mode, because the plan depends on their answers. File edits are written as pure transforms (`grub_add_param`, `profile_block`, `fuse_allow_other`), and `put_file` writes the result atomically.
 
 ## Tests
 
 ```bash
-tests/selftest.sh          # offline tests of the version and asset parsers
+tests/selftest.sh          # offline tests of lib/pure.sh, including idempotency (f(f(x)) == f(x)) and a purity check
 LIVE=1 tests/selftest.sh   # also queries NVIDIA and GitHub
 ```
