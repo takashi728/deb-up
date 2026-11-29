@@ -40,6 +40,7 @@ phase_sid_switch() {
 
 phase_build_prereqs() {
   apt_install "${BUILD_PKGS[@]}"
+  x usermod -aG sudo "$TARGET_USER" # so Stage 2 can be run as the user, via sudo
   put_file /etc/modprobe.d/blacklist-nouveau.conf <"$FILES/blacklist-nouveau.conf"
   local grub # read fully first: a failed read must abort, not truncate the file
   grub=$(read_src /etc/default/grub | grub_add_param nvidia-drm.modeset=1)
